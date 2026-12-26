@@ -6,7 +6,11 @@ import {
 import { FormcoreService } from 'src/core/formcore/formcore.service';
 import { SubmitcoreService } from 'src/core/submitcore/submitcore.service';
 import { ResponseDataType } from 'src/types/response.type';
-import { SubmitDeleteDto, SubmitDto } from 'src/types/submit.types';
+import {
+  SubmissionQueryDto,
+  SubmitDeleteDto,
+  SubmitDto,
+} from 'src/types/submit.types';
 import { UserAgentType } from 'src/types/types';
 
 @Injectable()
@@ -69,8 +73,14 @@ export class SubmitService {
     };
   }
 
-  async getSubmits(formId: string): Promise<ResponseDataType> {
-    const submissions = await this.submitCoreService.getSubmissions(formId);
+  async getSubmits(
+    formId: string,
+    query: SubmissionQueryDto,
+  ): Promise<ResponseDataType> {
+    const submissions = await this.submitCoreService.getSubmissions(
+      formId,
+      query,
+    );
 
     if (!submissions) {
       throw new NotFoundException('Submissions not found');

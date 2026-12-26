@@ -3,7 +3,7 @@ import { Prisma } from '@prisma/client';
 import { PrismaService } from 'src/lib/prisma/prisma.service';
 import { UlidService } from 'src/lib/ulid/ulid.service';
 import {
-  SubmissionsType,
+  SubmissionQueryDto,
   SubmitDeleteDto,
   SubmitDto,
 } from 'src/types/submit.types';
@@ -142,32 +142,59 @@ export class SubmitcoreService {
     };
   }
 
-  async getSubmissions(formId: string): Promise<SubmissionsType> {
-    const [formFields, submissions] = await Promise.all([
-      this.prisma.formField.findMany({
-        where: {
-          formId,
-        },
-        orderBy: {
-          createdAt: 'asc',
-        },
-        select: {
-          id: true,
-          config: true,
-        },
-      }),
-      this.prisma.submit.findMany({
-        where: {
-          formId,
-        },
-        orderBy: {
-          createdAt: 'desc',
-        },
-        include: {
-          submissionAnswer: true,
-        },
-      }),
-    ]);
+  async getSubmissions(formId: string, query: SubmissionQueryDto) {
+    const { page = 1, limit = 20 } = query;
+    const search = query.search?.trim();
+    const numeric =
+      search && Number.isFinite(Number(search)) ? Number(search) : undefined;
+    const snapshotAt = query.snapshotAt ?? new Date().toISOString();
+    const where: Prisma.SubmitWhereInput = { formId, createdAt: { lte: new Date(snapshotAt) } };
+    if (search) {
+      const contains = { contains: search, mode: 'insensitive' as const };
+      where.OR = [
+        { id: contains },
+        { device: contains },
+        { browser: contains },
+        { os: contains },
+        ...('COMPLETED'.includes(search.toUpperCase())
+          ? [{ status: 'COMPLETED' as const }]
+          : []),
+        ...('PARTIAL'.includes(search.toUpperCase())
+          ? [{ status: 'PARTIAL' as const }]
+          : []),
+        { submissionAnswer: { some: { valueText: contains } } },
+        ...(numeric !== undefined
+          ? [{ submissionAnswer: { some: { valueNumber: numeric } } }]
+          : []),
+        ...(search.toLowerCase() === 'true' || search.toLowerCase() === 'false'
+          ? [
+              {
+                submissionAnswer: {
+                  some: { valueBoolean: search.toLowerCase() === 'true' },
+                },
+              },
+            ]
+          : []),
+      ];
+    }
+    const [total, formFields, submissions] = await this.prisma.$transaction(
+      [
+        this.prisma.submit.count({ where }),
+        this.prisma.formField.findMany({
+          where: { formId },
+          orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+          select: { id: true, config: true },
+        }),
+        this.prisma.submit.findMany({
+          where,
+          skip: (page - 1) * limit,
+          take: limit,
+          orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+          include: { submissionAnswer: true },
+        }),
+      ],
+      { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead },
+    );
     const fieldsById = new Map(formFields.map((field) => [field.id, field]));
     for (const submission of submissions) {
       for (const answer of submission.submissionAnswer) {
@@ -179,7 +206,11 @@ export class SubmitcoreService {
         }
       }
     }
-    return { formFields: [...fieldsById.values()], submissions };
+    return {
+      formFields: [...fieldsById.values()],
+      submissions,
+      pagination: { page, limit, total, totalPages: Math.ceil(total / limit), snapshotAt },
+    };
   }
 
   async deleteSubmits(formId: string, data: SubmitDeleteDto): Promise<boolean> {

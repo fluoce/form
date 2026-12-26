@@ -17,13 +17,19 @@ import {
   funcExportToExcel,
   funcExportToPdf,
 } from "../func/func-export-submissions"
+import { toast } from "sonner"
+import { Spinner } from "@/components/ui/spinner"
 import { Checkbox } from "@/components/ui/checkbox"
 
 export function ExportDialog({
   children,
   data,
+  loadAll,
+  total,
 }: {
   children: ReactNode
+  loadAll?: () => Promise<SubmissionsType>
+  total?: number
   data: {
     submissions: SubmissionsType
   }
@@ -32,17 +38,41 @@ export function ExportDialog({
 
   const [type, setType] = useState<"CSV" | "Excel" | "PDF">("Excel")
 
-  const dataForExport = funcNormalizeSubmissionsForCard(data?.submissions) || []
+  const [loading, setLoading] = useState(false)
+  const count = total ?? data?.submissions?.submissions?.length ?? 0
+
+  const download = async () => {
+    setLoading(true)
+    try {
+      const all = loadAll ? await loadAll() : data.submissions
+      const rows = funcNormalizeSubmissionsForCard(all)
+      if (!rows.length) {
+        toast.info("No submissions to export")
+        return
+      }
+      if (type === "Excel") funcExportToExcel(rows)
+      else if (type === "CSV") funcExportToCsv(rows)
+      else funcExportToPdf(rows)
+      setOpen(false)
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Export failed")
+    } finally {
+      setLoading(false)
+    }
+  }
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>{children}</DialogTrigger>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>Export {dataForExport?.length} Submissions</DialogTitle>
+          <DialogTitle>
+            {loadAll ? "Export all submissions" : `Export ${count} submissions`}
+          </DialogTitle>
           <DialogDescription>
-            Download {dataForExport?.length} form submissions as an Excel, CSV
-            or PDF file.
+            {loadAll
+              ? "Download all submissions for this form as Excel, CSV, or PDF. The current search is not applied."
+              : `Download ${count} submissions as Excel, CSV, or PDF.`}
           </DialogDescription>
         </DialogHeader>
         <div className="flex flex-col gap-4 p-4">
@@ -88,21 +118,13 @@ export function ExportDialog({
         </div>
         <DialogFooter>
           <DialogClose asChild>
-            <Button variant="outline">Close</Button>
+            <Button variant="outline" disabled={loading}>
+              Close
+            </Button>
           </DialogClose>
-          <Button
-            onClick={() => {
-              if (type === "Excel") {
-                funcExportToExcel(dataForExport)
-              } else if (type === "CSV") {
-                funcExportToCsv(dataForExport)
-              } else if (type === "PDF") {
-                funcExportToPdf(dataForExport)
-              }
-              setOpen(false)
-            }}
-          >
-            Download {type}
+          <Button onClick={download} disabled={loading}>
+            {loading && <Spinner />}{" "}
+            {loading ? "Preparing download…" : `Download ${type}`}
           </Button>
         </DialogFooter>
       </DialogContent>

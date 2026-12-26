@@ -1,94 +1,107 @@
 import * as XLSX from "xlsx"
 import jsPDF from "jspdf"
 
-export function funcExportToExcel(submissions: any[]) {
-  const normalized = submissions.map((submission) => {
-    const row: Record<string, any> = {
-      ID: submission?.id || "-",
-      Status: submission?.status || "-",
-      Device: submission?.device || "-",
-      CreatedAt: submission?.createdAt || "-",
-      CompletedAt: submission?.completedAt || "-",
-      AnsweredCount: submission?.answeredCount || "-",
+type ExportSubmission = {
+  id: string
+  status: string
+  device: string | null
+  createdAt: Date | string
+  completedAt: Date | string | null
+  answeredCount: number
+  questions: { fieldId: string; question: string; answer: unknown }[]
+}
+
+function exportRows(submissions: ExportSubmission[]) {
+  const labels = new Map<string, string>()
+  const used = new Set([
+    "ID",
+    "Status",
+    "Device",
+    "CreatedAt",
+    "CompletedAt",
+    "AnsweredCount",
+  ])
+  for (const submission of submissions) {
+    for (const question of submission.questions) {
+      if (labels.has(question.fieldId)) continue
+      const base = question.question || "Question"
+      let label = base
+      let index = 2
+      while (used.has(label)) label = `${base} (${index++})`
+      used.add(label)
+      labels.set(question.fieldId, label)
     }
-    submission.questions.forEach((q: any) => {
-      row[q?.question] = q?.answer
-    })
+  }
+  return submissions.map((submission) => {
+    const row: Record<string, unknown> = {
+      ID: submission.id,
+      Status: submission.status,
+      Device: submission.device ?? "",
+      CreatedAt: String(submission.createdAt),
+      CompletedAt: submission.completedAt ? String(submission.completedAt) : "",
+      AnsweredCount: submission.answeredCount,
+    }
+    for (const question of submission.questions) {
+      const label = labels.get(question.fieldId)!
+      const value = question.answer
+      row[label] =
+        value !== null && typeof value === "object"
+          ? JSON.stringify(value)
+          : (value ?? "")
+    }
     return row
   })
+}
 
-  const worksheet = XLSX.utils.json_to_sheet(normalized)
+export function funcExportToExcel(submissions: ExportSubmission[]) {
+  const worksheet = XLSX.utils.json_to_sheet(exportRows(submissions))
   const workbook = XLSX.utils.book_new()
   XLSX.utils.book_append_sheet(workbook, worksheet, "Submissions")
   XLSX.writeFile(workbook, "submissions.xlsx")
 }
 
-export function funcExportToCsv(submissions: any[]) {
-  const normalized = submissions.map((submission) => {
-    const row: Record<string, any> = {
-      ID: submission?.id || "-",
-      Status: submission?.status || "-",
-      Device: submission?.device || "-",
-      CreatedAt: submission?.createdAt || "-",
-      CompletedAt: submission?.completedAt || "-",
-      AnsweredCount: submission?.answeredCount || "-",
-    }
-    submission.questions.forEach((q: any) => {
-      row[q?.question] = q?.answer
-    })
-    return row
-  })
-
-  const worksheet = XLSX.utils.json_to_sheet(normalized)
+export function funcExportToCsv(submissions: ExportSubmission[]) {
+  const worksheet = XLSX.utils.json_to_sheet(exportRows(submissions))
   const workbook = XLSX.utils.book_new()
   XLSX.utils.book_append_sheet(workbook, worksheet, "Submissions")
   XLSX.writeFile(workbook, "submissions.csv")
 }
 
-export function funcExportToPdf(submissions: any[]) {
+export function funcExportToPdf(submissions: ExportSubmission[]) {
   const doc = new jsPDF()
-  submissions.forEach((submission, submissionIndex) => {
-    if (submissionIndex !== 0) {
-      doc.addPage()
-    }
-    let y = 20
-    doc.setFontSize(18)
-    doc.text(`Form Response ${submissionIndex + 1}`, 14, y)
-    y += 15
-    doc.setFontSize(11)
-    doc.text(`Submission ID: ${submission?.id || "-"}`, 14, y)
-    y += 8
-    doc.text(`Status: ${submission?.status || "-"}`, 14, y)
-    y += 8
-    doc.text(`Device: ${submission?.device || "-"}`, 14, y)
-    y += 8
-    doc.text(`Created At: ${submission?.createdAt || "-"}`, 14, y)
-    y += 8
-    doc.text(`Completed At: ${submission?.completedAt || "-"}`, 14, y)
-    y += 15
-    submission?.questions?.forEach((q: any, index: number) => {
-      if (y > 260) {
+  let y = 20
+  const write = (text: string, size: number, indent = 14) => {
+    doc.setFontSize(size)
+    const lines: string[] = doc.splitTextToSize(text, 196 - indent)
+    for (const line of lines) {
+      if (y > 275) {
         doc.addPage()
         y = 20
       }
-      doc.setFontSize(13)
-      const splitQuestion = doc.splitTextToSize(
-        `Q${index + 1}. ${q?.question}`,
-        180
-      )
-      doc.text(splitQuestion, 14, y)
-      y += splitQuestion?.length * 7
+      doc.text(line, indent, y)
+      y += size * 0.45 + 2
+    }
+  }
+  submissions.forEach((submission, index) => {
+    if (index) doc.addPage()
+    y = 20
+    write(`Form Response ${index + 1}`, 18)
+    y += 5
+    write(`Submission ID: ${submission.id}`, 11)
+    write(`Status: ${submission.status}`, 11)
+    write(`Device: ${submission.device ?? "—"}`, 11)
+    write(`Created: ${submission.createdAt}`, 11)
+    write(`Completed: ${submission.completedAt ?? "—"}`, 11)
+    y += 5
+    submission.questions.forEach((question, questionIndex) => {
+      write(`Q${questionIndex + 1}. ${question.question}`, 13)
+      const answer =
+        typeof question.answer === "object"
+          ? JSON.stringify(question.answer)
+          : String(question.answer ?? "")
+      write(answer, 11, 20)
       y += 5
-      doc.setFontSize(11)
-      doc.text("Answer:", 18, y)
-      y += 8
-      const answer = q?.answer?.toString() || "-"
-      const splitAnswer = doc.splitTextToSize(answer, 170)
-      doc.text(splitAnswer, 22, y)
-      y += splitAnswer?.length * 7
-      y += 12
     })
   })
-
   doc.save("submissions.pdf")
 }

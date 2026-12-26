@@ -6,10 +6,15 @@ import {
   Param,
   Post,
   Req,
+  Query,
   UseGuards,
 } from '@nestjs/common';
 import { SubmitService } from './submit.service';
-import { SubmitDeleteDto, SubmitDto } from 'src/types/submit.types';
+import {
+  SubmissionQueryDto,
+  SubmitDeleteDto,
+  SubmitDto,
+} from 'src/types/submit.types';
 import { Public } from 'src/decorator/public.decorator';
 import { FormGuard } from '../form/form.guard';
 import type { Request } from 'express';
@@ -46,8 +51,8 @@ export class SubmitController {
 
   @UseGuards(FormGuard)
   @Get(':formId')
-  async getSubmits(@Form() form: FormType) {
-    return await this.submitService.getSubmits(form.id);
+  async getSubmits(@Form() form: FormType, @Query() query: SubmissionQueryDto) {
+    return await this.submitService.getSubmits(form.id, query);
   }
 
   @UseGuards(FormGuard)

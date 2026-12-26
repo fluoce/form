@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { urls } from "@/const/urls"
 import {
   SubmissionsType,
+  PaginatedSubmissions,
   SubmitAnswerType,
   SubmitOverviewType,
 } from "@/types/submit-types"
@@ -46,18 +47,67 @@ export function useSubmitCount({ formId }: { formId: string }) {
   })
 }
 
-export function useSubmits({ formId }: { formId: string }) {
+export async function fetchSubmissionsPage({
+  formId,
+  page,
+  limit,
+  search = "",
+  snapshotAt,
+}: {
+  formId: string
+  page: number
+  limit: number
+  search?: string
+  snapshotAt?: string
+}) {
+  const params = new URLSearchParams({
+    page: String(page),
+    limit: String(limit),
+  })
+  if (search) params.set("search", search)
+  if (snapshotAt) params.set("snapshotAt", snapshotAt)
+  const response = (await UseServer({
+    url: `${urls.submit.all({ formId })}?${params}`,
+    method: "GET",
+  })) as ResType<{ submissions: PaginatedSubmissions }>
+  if (!response.success || !response.data?.submissions) {
+    throw new Error(
+      typeof response.message === "string"
+        ? response.message
+        : "Unable to load submissions"
+    )
+  }
+  return response.data.submissions
+}
+
+export async function fetchAllSubmissions(
+  formId: string
+): Promise<SubmissionsType> {
+  const first = await fetchSubmissionsPage({ formId, page: 1, limit: 100 })
+  const fields = new Map(first.formFields.map((field) => [field.id, field]))
+  const submissions = [...first.submissions]
+  for (let page = 2; page <= first.pagination.totalPages; page++) {
+    const result = await fetchSubmissionsPage({ formId, page, limit: 100, snapshotAt: first.pagination.snapshotAt })
+    for (const field of result.formFields) fields.set(field.id, field)
+    submissions.push(...result.submissions)
+  }
+  return { formFields: [...fields.values()], submissions }
+}
+
+export function useSubmits({
+  formId,
+  page,
+  limit,
+  search,
+}: {
+  formId: string
+  page: number
+  limit: number
+  search: string
+}) {
   return useQuery({
-    queryKey: queryKeys.submit.all({ formId }),
-    queryFn: () =>
-      UseServer({
-        url: urls.submit.all({ formId }),
-        method: "GET",
-      }) as Promise<
-        ResType<{
-          submissions: SubmissionsType
-        }>
-      >,
+    queryKey: [...queryKeys.submit.all({ formId }), { page, limit, search }],
+    queryFn: () => fetchSubmissionsPage({ formId, page, limit, search }),
     enabled: Boolean(formId),
   })
 }
@@ -77,29 +127,13 @@ export function useSubmitsDelete() {
     onError: (error) => {
       toast.error(error?.message)
     },
-    onSuccess: (_, variables) => {
-      const ids = variables?.submitIds ?? []
-      queryClient.setQueryData(
-        queryKeys.submit.all({ formId }),
-        (oldData: ResType<{ submissions: SubmissionsType }> | undefined) => {
-          if (!oldData || !oldData?.data || !oldData?.data?.submissions)
-            return oldData
-          return {
-            ...oldData,
-            data: {
-              ...oldData?.data,
-              submissions: {
-                ...oldData?.data?.submissions,
-                submissions: oldData?.data?.submissions?.submissions
-                  ? oldData?.data?.submissions?.submissions?.filter(
-                      (submit: any) => !ids?.includes(submit?.id)
-                    )
-                  : oldData?.data?.submissions?.submissions,
-              },
-            },
-          }
-        }
-      )
+    onSuccess: () => {
+      queryClient.invalidateQueries({
+        queryKey: queryKeys.submit.all({ formId }),
+      })
+      queryClient.invalidateQueries({
+        queryKey: queryKeys.submit.count({ formId }),
+      })
     },
   })
 }

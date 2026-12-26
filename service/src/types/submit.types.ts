@@ -1,5 +1,11 @@
+import { Type } from 'class-transformer';
 import {
   IsArray,
+  IsInt,
+  IsISO8601,
+  Max,
+  Min,
+  MaxLength,
   IsBoolean,
   IsNotEmpty,
   IsObject,
@@ -7,6 +13,31 @@ import {
   IsString,
 } from 'class-validator';
 import { JsonValue } from '@prisma/client/runtime/client';
+
+export class SubmissionQueryDto {
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(1000000)
+  page = 1;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(100)
+  limit = 20;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(200)
+  search?: string;
+
+  @IsOptional()
+  @IsISO8601()
+  snapshotAt?: string;
+}
 
 export class SubmitDto {
   @IsString()
