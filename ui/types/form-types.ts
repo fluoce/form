@@ -16,6 +16,7 @@ export interface FormType {
   slug: string
   shareId: string
   version: number
+  hasUnpublishedChanges?: boolean
   formPage: FormPageType[]
   description?: string
   title?: string

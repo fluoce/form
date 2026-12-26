@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
 import { PrismaService } from 'src/lib/prisma/prisma.service';
 import { UlidService } from 'src/lib/ulid/ulid.service';
 import {
@@ -21,6 +22,7 @@ export class SubmitcoreService {
       ipAddress: string;
       userAgent: UserAgentType;
     },
+    fieldConfigs: Record<string, Prisma.JsonValue>,
   ): Promise<Boolean> {
     return await this.prisma.$transaction(async (prisma) => {
       const submit = await prisma.submit.upsert({
@@ -63,6 +65,10 @@ export class SubmitcoreService {
               id: this.ulidService.generateSubmissionAnswerId('ans'),
               submitId: submit.id,
               fieldId,
+              fieldConfig:
+                fieldConfigs[fieldId] === null
+                  ? Prisma.JsonNull
+                  : (fieldConfigs[fieldId] as Prisma.InputJsonValue),
               valueText: typeof value === 'string' ? value : null,
               valueNumber: typeof value === 'number' ? value : null,
               valueBoolean: typeof value === 'boolean' ? value : null,
@@ -162,7 +168,18 @@ export class SubmitcoreService {
         },
       }),
     ]);
-    return { formFields, submissions };
+    const fieldsById = new Map(formFields.map((field) => [field.id, field]));
+    for (const submission of submissions) {
+      for (const answer of submission.submissionAnswer) {
+        if (answer.fieldConfig !== null) {
+          fieldsById.set(answer.fieldId, {
+            id: answer.fieldId,
+            config: answer.fieldConfig,
+          });
+        }
+      }
+    }
+    return { formFields: [...fieldsById.values()], submissions };
   }
 
   async deleteSubmits(formId: string, data: SubmitDeleteDto): Promise<boolean> {

@@ -88,6 +88,10 @@ export function useFieldCreate() {
       toast.error(error?.message)
     },
     onSuccess: () => {
+      queryClient.invalidateQueries({
+        queryKey: queryKeys.form.byId({ formId }),
+      })
+      queryClient.invalidateQueries({ queryKey: ["forms"] })
       if (!formPageId) return
       queryClient.invalidateQueries({
         queryKey: queryKeys.field.all({
@@ -103,6 +107,7 @@ export function useFieldUpdate() {
   const { formId } = useParams<{ formId: string }>()
   const searchParmas = useSearchParams()
   const formPageId = searchParmas.get("page")!
+  const queryClient = useQueryClient()
   return useMutation({
     mutationFn: ({
       body,
@@ -120,6 +125,12 @@ export function useFieldUpdate() {
           formField: FormFieldType
         }>
       >,
+    onSuccess: () => {
+      queryClient.invalidateQueries({
+        queryKey: queryKeys.form.byId({ formId }),
+      })
+      queryClient.invalidateQueries({ queryKey: ["forms"] })
+    },
     onError: (error) => {
       toast.error(error?.message)
     },
@@ -143,6 +154,10 @@ export function useFieldDelete() {
         }>
       >,
     onSuccess: () => {
+      queryClient.invalidateQueries({
+        queryKey: queryKeys.form.byId({ formId }),
+      })
+      queryClient.invalidateQueries({ queryKey: ["forms"] })
       queryClient.invalidateQueries({
         queryKey: queryKeys.field.all({
           formId,

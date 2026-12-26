@@ -1,31 +1,20 @@
 import { useDispatch } from "react-redux"
-import { useDebounceCallback } from "@/hooks/use-debounce"
 import { useFieldUpdate } from "@/hooks/use-field"
 import { updatePageField } from "@/provider/store/slice/page-fields-slice"
 import { FormFieldUpdateType } from "@/types/form-types"
-import isEqual from "lodash/isEqual"
-import { useAppSelector } from "@/provider/store"
+import { useParams } from "next/navigation"
+import { scheduleFieldUpdate } from "@/lib/pending-field-updates"
 
 export function useUpdateField() {
   const dispatch = useDispatch()
-
-  const pageField = useAppSelector((state) => state.pageFields.fields)
-
-  const { mutate } = useFieldUpdate()
-
-  const debouncedUpdate = useDebounceCallback(
-    (fieldId: string, body: FormFieldUpdateType) => {
-      mutate({ fieldId, body })
-    },
-    500
-  )
+  const { formId } = useParams<{ formId: string }>()
+  const { mutateAsync } = useFieldUpdate()
 
   const updateField = (fieldId: string, data: FormFieldUpdateType) => {
-    // const field = pageField?.find((f) => f?.id === fieldId)
-    // if (!field) return
-    // if (isEqual(field?.config, data?.config)) return
     dispatch(updatePageField({ fieldId, data }))
-    debouncedUpdate(fieldId, data)
+    scheduleFieldUpdate(formId, fieldId, () =>
+      mutateAsync({ fieldId, body: data })
+    )
   }
 
   return { updateField }

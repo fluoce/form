@@ -26,8 +26,9 @@ import {
   House,
   Plus,
   Trash2,
+  Upload,
 } from "lucide-react"
-import { useForms } from "@/hooks/use-form"
+import { useForms, useFormPublish } from "@/hooks/use-form"
 import { Avatar, AvatarFallback } from "../ui/avatar"
 import {
   Tooltip,
@@ -41,6 +42,7 @@ import {
 } from "@/components/ui/collapsible"
 import { cn } from "@/lib/utils"
 import { CreateUpdateForm } from "../form/create-update-form"
+import { FormType } from "@/types/form-types"
 import { Skeleton } from "../ui/skeleton"
 
 type MenuType = {
@@ -127,61 +129,16 @@ export function AppSidebar() {
                   </SidebarMenuItem>
                 ))
               ) : data?.data?.forms.length ? (
-                data?.data?.forms?.map((f) =>
-                  state == "expanded" ? (
-                    <Link
-                      key={f?.id}
-                      href={routes.form.byId({
-                        workspaceId,
-                        formId: f?.id,
-                      })}
-                      onClick={() => setOpen(false)}
-                    >
-                      <SidebarMenuItem>
-                        <SidebarMenuButton
-                          isActive={path.includes(f?.id)}
-                          className="truncate"
-                        >
-                          <Avatar className={`${f?.theme} size-4`}>
-                            <AvatarFallback className="bg-primary text-xs text-primary-foreground">
-                              {f?.name.slice(0, 1).toUpperCase()}
-                            </AvatarFallback>
-                          </Avatar>
-                          {f?.name}
-                        </SidebarMenuButton>
-                      </SidebarMenuItem>
-                    </Link>
-                  ) : (
-                    <Tooltip key={f?.id}>
-                      <TooltipTrigger asChild>
-                        <Link
-                          href={routes.form.byId({
-                            workspaceId,
-                            formId: f?.id,
-                          })}
-                          onClick={() => setOpen(false)}
-                        >
-                          <SidebarMenuItem>
-                            <SidebarMenuButton
-                              isActive={path.includes(f?.id)}
-                              className="truncate"
-                            >
-                              <Avatar className={`${f?.theme} size-4`}>
-                                <AvatarFallback className="bg-primary text-xs text-primary-foreground">
-                                  {f?.name.slice(0, 1).toUpperCase()}
-                                </AvatarFallback>
-                              </Avatar>
-                              {f?.name}
-                            </SidebarMenuButton>
-                          </SidebarMenuItem>
-                        </Link>
-                      </TooltipTrigger>
-                      <TooltipContent side="right" align="center">
-                        {f?.name}
-                      </TooltipContent>
-                    </Tooltip>
-                  )
-                )
+                data?.data?.forms?.map((f) => (
+                  <SidebarForm
+                    key={f.id}
+                    form={f}
+                    workspaceId={workspaceId}
+                    active={path.includes(f.id)}
+                    expanded={state === "expanded"}
+                    onNavigate={() => setOpen(false)}
+                  />
+                ))
               ) : (
                 <SidebarMenuItem>
                   <CreateUpdateForm>
@@ -228,5 +185,60 @@ function InfoCard() {
         expected, so avoid using important or sensitive data for now.
       </span>
     </div>
+  )
+}
+
+function SidebarForm({
+  form,
+  workspaceId,
+  active,
+  expanded,
+  onNavigate,
+}: {
+  form: FormType
+  workspaceId: string
+  active: boolean
+  expanded: boolean
+  onNavigate: () => void
+}) {
+  const publish = useFormPublish({ formId: form.id, workspaceId })
+  const link = (
+    <SidebarMenuButton asChild isActive={active} className="truncate">
+      <Link
+        href={routes.form.byId({ workspaceId, formId: form.id })}
+        onClick={onNavigate}
+      >
+        <Avatar className={`${form.theme} size-4`}>
+          <AvatarFallback className="bg-primary text-xs text-primary-foreground">
+            {form.name.slice(0, 1).toUpperCase()}
+          </AvatarFallback>
+        </Avatar>
+        {form.name}
+      </Link>
+    </SidebarMenuButton>
+  )
+  return (
+    <SidebarMenuItem>
+      {expanded ? (
+        link
+      ) : (
+        <Tooltip>
+          <TooltipTrigger asChild>{link}</TooltipTrigger>
+          <TooltipContent side="right">{form.name}</TooltipContent>
+        </Tooltip>
+      )}
+      {expanded &&
+        form.status === "PUBLISHED" &&
+        form.hasUnpublishedChanges && (
+          <SidebarMenuAction
+            title="Publish changes"
+            aria-label={`Publish changes to ${form.name}`}
+            disabled={publish.isPending}
+            onClick={() => publish.mutate()}
+          >
+            <Upload />
+          </SidebarMenuAction>
+        )}
+    </SidebarMenuItem>
   )
 }

@@ -6,6 +6,7 @@ import { urls } from "@/const/urls"
 import { ResType } from "@/types/res-types"
 import { FormCreateType, FormType, FormUpdateType } from "@/types/form-types"
 import { toast } from "sonner"
+import { flushFieldUpdates } from "@/lib/pending-field-updates"
 
 export function useForms() {
   const { workspaceId } = useParams<{ workspaceId: string }>()
@@ -117,17 +118,33 @@ export function useFormDelete() {
   })
 }
 
-export function useFormPublish() {
-  const { formId, workspaceId } = useParams<{
-    workspaceId: string
-    formId: string
-  }>()
+export function useFormPublish(target?: {
+  formId: string
+  workspaceId: string
+}) {
+  const params = useParams<{ workspaceId: string; formId: string }>()
+  const { formId, workspaceId } = target ?? params
+  const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: () =>
-      useFetch({
+    mutationFn: async () => {
+      await flushFieldUpdates(formId)
+      return useFetch({
         url: urls.form.publish({ formId, workspaceId }),
         method: "POST",
-      }) as Promise<ResType<{ form: FormType }>>,
+      }) as Promise<ResType<{ form: FormType }>>
+    },
+    onSuccess: async () => {
+      await Promise.all([
+        queryClient.invalidateQueries({
+          queryKey: queryKeys.form.all({ workspaceId }),
+        }),
+        queryClient.invalidateQueries({
+          queryKey: queryKeys.form.byId({ formId }),
+        }),
+      ])
+      toast.success("Form published")
+    },
+    onError: (error) => toast.error(error.message),
   })
 }
 

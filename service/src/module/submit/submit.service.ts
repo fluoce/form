@@ -3,7 +3,7 @@ import {
   InternalServerErrorException,
   NotFoundException,
 } from '@nestjs/common';
-import { FormpagecoreService } from 'src/core/formpagecore/formpagecore.service';
+import { FormcoreService } from 'src/core/formcore/formcore.service';
 import { SubmitcoreService } from 'src/core/submitcore/submitcore.service';
 import { ResponseDataType } from 'src/types/response.type';
 import { SubmitDeleteDto, SubmitDto } from 'src/types/submit.types';
@@ -13,7 +13,7 @@ import { UserAgentType } from 'src/types/types';
 export class SubmitService {
   constructor(
     private readonly submitCoreService: SubmitcoreService,
-    private readonly formPageCoreService: FormpagecoreService,
+    private readonly formCoreService: FormcoreService,
   ) {}
 
   async addSubmit(
@@ -23,7 +23,7 @@ export class SubmitService {
       userAgent: UserAgentType;
     },
   ): Promise<ResponseDataType> {
-    const formPage = await this.formPageCoreService.getFormPage(
+    const formPage = await this.formCoreService.getPublishedPage(
       data.formId,
       data.pageId,
     );
@@ -32,9 +32,17 @@ export class SubmitService {
       throw new NotFoundException('form or formpage not found');
     }
 
+    const fieldIds = new Set(formPage.formField.map((field) => field.id));
+    if (Object.keys(data.answers).some((id) => !fieldIds.has(id))) {
+      throw new NotFoundException('Published field not found');
+    }
+
     const isSubmissionDone = await this.submitCoreService.addSubmissionAnswer(
       data,
       meta,
+      Object.fromEntries(
+        formPage.formField.map((field) => [field.id, field.config]),
+      ),
     );
 
     if (!isSubmissionDone) {

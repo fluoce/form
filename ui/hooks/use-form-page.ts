@@ -64,6 +64,10 @@ export function useFormPageCreate() {
       }),
     onSuccess: () => {
       queryClient.invalidateQueries({
+        queryKey: queryKeys.form.byId({ formId }),
+      })
+      queryClient.invalidateQueries({ queryKey: ["forms"] })
+      queryClient.invalidateQueries({
         queryKey: queryKeys.formPage.all({ formId }),
       })
     },
@@ -89,6 +93,10 @@ export function useFormPagePresetCreate() {
         body,
       }),
     onSuccess: () => {
+      queryClient.invalidateQueries({
+        queryKey: queryKeys.form.byId({ formId }),
+      })
+      queryClient.invalidateQueries({ queryKey: ["forms"] })
       queryClient.invalidateQueries({
         queryKey: queryKeys.formPage.all({ formId }),
       })
@@ -118,6 +126,10 @@ export function useFormPageUpdate() {
         body,
       }),
     onSuccess: () => {
+      queryClient.invalidateQueries({
+        queryKey: queryKeys.form.byId({ formId }),
+      })
+      queryClient.invalidateQueries({ queryKey: ["forms"] })
       queryClient.invalidateQueries({
         queryKey: queryKeys.formPage.all({
           formId,
