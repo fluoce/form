@@ -5,10 +5,10 @@ import {
 } from "@/types/submit-types"
 
 export function resolveAnswerValue(answer: SubmissionAnswerType) {
-  if (answer?.valueText !== null) return answer?.valueText || "-"
-  if (answer?.valueNumber !== null) return answer?.valueNumber || "-"
-  if (answer?.valueBoolean !== null) return answer?.valueBoolean || "-"
-  if (answer?.valueJson !== null) return answer?.valueJson || "-"
+  if (answer?.valueText !== null) return answer.valueText
+  if (answer?.valueNumber !== null) return answer.valueNumber
+  if (answer?.valueBoolean !== null) return answer.valueBoolean
+  if (answer?.valueJson !== null) return answer.valueJson
   return "-"
 }
 
@@ -51,6 +51,7 @@ export function funcNormalizeSubmissionsForCard(data: SubmissionsType) {
       const field = data?.formFields.find((f) => f?.id === answer?.fieldId)
       return {
         id: answer.id,
+        fieldId: answer.fieldId,
         question: field?.config?.label ?? "Unknown Question",
         answer: resolveAnswerValue(answer),
         type: field?.config?.type ?? "text",

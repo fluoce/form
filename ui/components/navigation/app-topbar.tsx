@@ -8,15 +8,16 @@ import { routes } from "@/const/routes"
 import { Tabs, TabsList, TabsTrigger } from "../ui/tabs"
 import { FormTabType } from "@/types/form-types"
 import { Popover, PopoverContent, PopoverTrigger } from "../ui/popover"
-import { useFormPublish } from "@/hooks/use-form"
+import { useForm, useFormPublish } from "@/hooks/use-form"
 import { Field } from "../ui/field"
 import Link from "next/link"
-import { Copy, Link as L } from "lucide-react"
+import { Copy } from "lucide-react"
 import { envs } from "@/const/envs"
 import { handleCopy } from "@/utils/handle-copy"
-import { useEffect, useState } from "react"
+import { useState } from "react"
 import { PrimarySpinner } from "../shared/loader-r"
 import { ErrorAlert } from "../shared/error-alert"
+import { Spinner } from "../ui/spinner";
 
 const TABS: FormTabType[] = ["general", "edit", "result", "share"]
 
@@ -36,11 +37,12 @@ export function AppTopbar() {
 
   const isOnFormPage = paht == routes.form.byId({ workspaceId, formId })
 
-  const { mutateAsync, isError, isPending, error, data } = useFormPublish()
+  const { mutateAsync, isPending } = useFormPublish()
+  const { data: formData } = useForm()
+  const form = formData?.data?.form
+  const [publishError, setPublishError] = useState<string | null>(null)
 
-  const shareLink = data?.data?.form
-    ? `${envs?.appUrl}/${data?.data?.form?.shareId}`
-    : "#"
+  const shareLink = form ? `${envs?.appUrl}/${form.shareId}` : "#"
 
   return (
     <nav className="sticky top-0 z-20 flex h-12 items-center justify-between gap-2 border-b bg-sidebar p-2">
@@ -74,10 +76,31 @@ export function AppTopbar() {
             <Popover>
               <PopoverTrigger asChild>
                 <Button
-                  onClick={() => mutateAsync()}
+                  disabled={
+                    !form ||
+                    isPending ||
+                    (form.status === "PUBLISHED" && !form.hasUnpublishedChanges)
+                  }
+                  onClick={async () => {
+                    setPublishError(null)
+                    try {
+                      await mutateAsync()
+                    } catch (error) {
+                      setPublishError(
+                        error instanceof Error
+                          ? error.message
+                          : "Publish failed"
+                      )
+                    }
+                  }}
                   className="bg-(--form) text-white"
                 >
-                  <Upload /> Publish
+                  {isPending ? <Spinner/> : <Upload />}
+                  {
+                     form?.status === "PUBLISHED" && form.hasUnpublishedChanges
+                      ? "Publish"
+                      : "Publish"
+                  }
                 </Button>
               </PopoverTrigger>
               <PopoverContent className="m-2">
@@ -90,8 +113,8 @@ export function AppTopbar() {
                   ) : (
                     <Field>
                       <div className="flex flex-wrap items-center gap-4">
-                        {isError ? (
-                          <ErrorAlert error={error?.message} />
+                        {publishError ? (
+                          <ErrorAlert error={publishError} />
                         ) : (
                           <Link
                             className="flex gap-3 rounded border p-1 px-2 text-sm break-all hover:underline"

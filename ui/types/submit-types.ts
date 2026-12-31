@@ -65,3 +65,15 @@ export type SubmissionsType = {
   }[]
   submissions: SubmitType[]
 }
+
+export type SubmissionPagination = {
+  page: number
+  limit: number
+  total: number
+  totalPages: number
+  snapshotAt: string
+}
+
+export type PaginatedSubmissions = SubmissionsType & {
+  pagination: SubmissionPagination
+}

@@ -62,6 +62,7 @@ export function SubmissionTable({
 
   const table = useReactTable({
     data: filteredRows,
+    getRowId: (row) => row.id,
     columns,
     getCoreRowModel: getCoreRowModel(),
     getSortedRowModel: getSortedRowModel(),

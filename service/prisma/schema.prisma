@@ -98,6 +98,7 @@ model Form {
   theme           FormTheme                @default(DEFAULT)
   shareId         String                   @default("")              @unique                  
   version         Int                      @default(1)
+  publishedSnapshot Json?
   //TODO: other configs later
 
   createdAt       DateTime                 @default(now())
@@ -176,7 +177,6 @@ model FormField {
   
   formPage          FormPage                 @relation(fields: [formPageId], references: [id], onDelete: Cascade)
   form              Form                     @relation(fields: [formId], references: [id], onDelete: Cascade)
-  submissionAnswer  SubmissionAnswer[]
 
   @@unique([formPageId, position])
   @@index([formId])
@@ -219,6 +219,7 @@ model SubmissionAnswer {
   id                         String                       @id
   submitId                   String
   fieldId                    String
+  fieldConfig                Json?
   valueText                  String?
   valueNumber                Float?
   valueBoolean               Boolean?
@@ -228,7 +229,6 @@ model SubmissionAnswer {
   updatedAt                  DateTime                    @updatedAt
 
   submit                     Submit                      @relation(fields: [submitId], references: [id], onDelete: Cascade)
-  formField                  FormField                   @relation(fields: [fieldId], references: [id], onDelete: Cascade)
 
   @@unique([submitId, fieldId])
   @@index([submitId])

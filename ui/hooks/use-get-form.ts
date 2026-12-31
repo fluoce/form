@@ -14,9 +14,9 @@ export function useGetForm({ shareId }: { shareId: string }) {
       const data = (await res?.json()) as Promise<ResType<{ form: FormType }>>
       return data
     },
-    staleTime: 5 * 60 * 1000,
+    staleTime: 0,
     retry: 1,
-    refetchOnWindowFocus: false,
+    refetchOnWindowFocus: true,
     refetchOnReconnect: false,
     enabled: Boolean(shareId),
   })

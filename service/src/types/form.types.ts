@@ -2,6 +2,7 @@ import { FormStatus, FormTheme } from '@prisma/client';
 import { Transform } from 'class-transformer';
 import {
   IsEnum,
+  IsIn,
   IsNotEmpty,
   IsOptional,
   IsString,
@@ -42,7 +43,7 @@ export class UpdateFormDto {
   name?: string;
 
   @IsOptional()
-  @IsEnum(FormStatus)
+  @IsIn(['DRAFT', 'ARCHIVED'])
   status?: FormStatus;
 
   @IsOptional()
