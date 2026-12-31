@@ -17,6 +17,7 @@ import { handleCopy } from "@/utils/handle-copy"
 import { useState } from "react"
 import { PrimarySpinner } from "../shared/loader-r"
 import { ErrorAlert } from "../shared/error-alert"
+import { Spinner } from "../ui/spinner";
 
 const TABS: FormTabType[] = ["general", "edit", "result", "share"]
 
@@ -94,12 +95,12 @@ export function AppTopbar() {
                   }}
                   className="bg-(--form) text-white"
                 >
-                  <Upload />{" "}
-                  {isPending
-                    ? "Publishing…"
-                    : form?.status === "PUBLISHED" && form.hasUnpublishedChanges
-                      ? "Publish changes"
-                      : "Publish"}
+                  {isPending ? <Spinner/> : <Upload />}
+                  {
+                     form?.status === "PUBLISHED" && form.hasUnpublishedChanges
+                      ? "Publish"
+                      : "Publish"
+                  }
                 </Button>
               </PopoverTrigger>
               <PopoverContent className="m-2">
